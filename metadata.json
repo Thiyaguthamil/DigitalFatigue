@@ -1,0 +1,8 @@
+{
+  "name": "Digital Fatigue Analytics",
+  "description": "Interactive machine learning workbench for digital fatigue detection, exploratory behavioral analytics, multi-model evaluation, and live fatigue risk prediction.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
