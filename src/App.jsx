@@ -16,30 +16,14 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
-import { fetchCsvDataset } from './ml/csvParser';
-import { analyzeRawDataset } from './ml/statistics';
-import { trainEvaluationPipeline } from './ml/models';
-import {
-  DatasetAnalysisBundle,
-  DatasetId,
-  PipelineMode,
-  TrainedPipelineBundle,
-} from './types/fatigue';
+import { fetchWorkspace } from './api';
 import { OverviewView } from './components/OverviewView';
 import { EdaView } from './components/EdaView';
 import { EvaluationView } from './components/EvaluationView';
 import { PredictorView } from './components/PredictorView';
 import { DatasetExplorerView } from './components/DatasetExplorerView';
 
-type TabKey = 'overview' | 'eda' | 'evaluation' | 'predictor' | 'dataset';
-
-interface WorkspaceCacheEntry {
-  analysis: DatasetAnalysisBundle;
-  pipeline5: TrainedPipelineBundle;
-  pipeline3: TrainedPipelineBundle;
-}
-
-const NAV_ITEMS: { key: TabKey; label: string; icon: typeof LayoutDashboard }[] = [
+const NAV_ITEMS = [
   { key: 'overview', label: 'Overview', icon: LayoutDashboard },
   { key: 'eda', label: 'Exploratory Analysis', icon: TrendingUp },
   { key: 'evaluation', label: 'Model Evaluation', icon: BarChart3 },
@@ -48,17 +32,17 @@ const NAV_ITEMS: { key: TabKey; label: string; icon: typeof LayoutDashboard }[] 
 ];
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<TabKey>('overview');
-  const [datasetId, setDatasetId] = useState<DatasetId>('data2');
-  const [pipelineMode, setPipelineMode] = useState<PipelineMode>('model7_5tier');
-  const [darkMode, setDarkMode] = useState<boolean>(false);
-  const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
+  const [activeTab, setActiveTab] = useState('overview');
+  const [datasetId, setDatasetId] = useState('data2');
+  const [pipelineMode, setPipelineMode] = useState('model7_5tier');
+  const [darkMode, setDarkMode] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
-  const [workspace, setWorkspace] = useState<WorkspaceCacheEntry | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [workspace, setWorkspace] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState(null);
 
-  const cacheRef = useRef<Partial<Record<DatasetId, WorkspaceCacheEntry>>>({});
+  const cacheRef = useRef({});
 
   useEffect(() => {
     const root = document.documentElement;
@@ -66,7 +50,7 @@ export default function App() {
     else root.classList.remove('dark');
   }, [darkMode]);
 
-  const loadWorkspace = async (targetDataset: DatasetId) => {
+  const loadWorkspace = async (targetDataset) => {
     const cached = cacheRef.current[targetDataset];
     if (cached) {
       setWorkspace(cached);
@@ -79,13 +63,7 @@ export default function App() {
     setErrorMsg(null);
 
     try {
-      const raw = await fetchCsvDataset(targetDataset);
-      // Yield one frame so skeleton state paints smoothly before synchronous ML fit
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      const analysis = analyzeRawDataset(raw);
-      const pipeline5 = trainEvaluationPipeline(analysis, 'model7_5tier');
-      const pipeline3 = trainEvaluationPipeline(analysis, 'model6_3tier');
-      const entry: WorkspaceCacheEntry = { analysis, pipeline5, pipeline3 };
+      const entry = await fetchWorkspace(targetDataset);
       cacheRef.current[targetDataset] = entry;
       setWorkspace(entry);
     } catch (err) {

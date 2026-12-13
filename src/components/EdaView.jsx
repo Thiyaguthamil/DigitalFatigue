@@ -1,19 +1,14 @@
-import React, { useMemo, useState } from 'react';
-import { DatasetAnalysisBundle } from '../types/fatigue';
+import { useMemo, useState } from 'react';
 import { BoxPlotChart, CorrelationHeatmap, TierDistributionChart } from './Charts';
 
-interface EdaViewProps {
-  analysis: DatasetAnalysisBundle;
-}
-
-export const EdaView: React.FC<EdaViewProps> = ({ analysis }) => {
-  const [featureScope, setFeatureScope] = useState<'9' | '12'>('9');
-  const [tierView, setTierView] = useState<'5tier' | '3tier'>('5tier');
+export const EdaView = ({ analysis }) => {
+  const [featureScope, setFeatureScope] = useState('9');
+  const [tierView, setTierView] = useState('5tier');
 
   const correlationData = featureScope === '9' ? analysis.correlation9 : analysis.correlation12;
 
   const topCorrelations = useMemo(() => {
-    const pairs: { a: string; b: string; r: number }[] = [];
+    const pairs = [];
     const { featureLabels, matrix } = correlationData;
     for (let i = 0; i < matrix.length; i++) {
       for (let j = i + 1; j < matrix.length; j++) {

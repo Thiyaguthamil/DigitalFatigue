@@ -1,8 +1,8 @@
 # Digital Fatigue Analytics
 
-Digital Fatigue Analytics is an interactive machine learning workbench for **Digital Fatigue Detection**, modernized from legacy Python/Streamlit pipelines into a fast, client-side React, TypeScript, and Tailwind CSS application.
+Digital Fatigue Analytics is an interactive machine learning workbench for **Digital Fatigue Detection**, built as a fast React + Tailwind CSS frontend backed by a Python/scikit-learn ML API (FastAPI).
 
-Every statistical calculation, normalization step, classifier training run, diagnostic curve, and live prediction is computed directly in the browser from the bundled cohort datasets.
+Every statistical calculation, normalization step, classifier training run, diagnostic curve, and live prediction is computed server-side in Python from the bundled cohort datasets and served to the browser over a JSON API.
 
 ---
 
@@ -28,6 +28,8 @@ Every statistical calculation, normalization step, classifier training run, diag
 
 ## Screenshots
 
+_All screenshots are captured from the current React + Python build._
+
 ### Overview Dashboard
 ![Overview Dashboard](docs/screenshots/overview.png)
 
@@ -49,7 +51,7 @@ Every statistical calculation, normalization step, classifier training run, diag
 
 ## Methodology & Pipelines
 
-PulseMetric implements both analytical formulations from the original project:
+Digital Fatigue Analytics implements both analytical formulations from the original project:
 
 1. **5-Tier Pipeline (9 Core Features)**
    - **Strain features (+)**: `daily_usage_hours`, `screen_time_before_bed`, `phone_checks_per_day`, `anxiety_level`, `depression_level`, `addiction_level`, `time_on_social_media`
@@ -61,26 +63,76 @@ PulseMetric implements both analytical formulations from the original project:
 
 ---
 
+## Project Structure
+
+```
+.
+├─ backend/                # Python ML + statistics API (FastAPI)
+│  ├─ main.py             # API routes: /api/health, /api/workspace, /api/predict
+│  ├─ analysis.py         # EDA, fatigue index, tiers, correlations, demographics
+│  ├─ modeling.py         # model training, evaluation, ROC/PR, live inference
+│  ├─ data.py             # CSV loading + normalization
+│  └─ constants.py        # tier definitions, feature specs, colors
+├─ public/assets/aistudio/  # Bundled cohort datasets (Data1.csv, Data2.csv)
+├─ src/                   # React frontend (JavaScript/JSX)
+│  ├─ App.jsx             # App shell, navigation, dataset + theme switching
+│  ├─ api.js              # Fetch client for the Python backend
+│  ├─ constants.js        # Shared tier labels/colors
+│  └─ components/         # Overview, EDA, Evaluation, Predictor, Dataset Explorer, Charts
+├─ docs/screenshots/      # README screenshots
+├─ index.html
+├─ vite.config.js         # Vite config + /api dev proxy + Tailwind
+├─ requirements.txt       # Python backend dependencies
+└─ package.json           # Frontend dependencies + scripts
+```
+
+---
+
+## API
+
+The Python backend exposes a small JSON API (interactive docs at `http://localhost:8000/docs`):
+
+| Method | Endpoint | Description |
+| ------ | -------- | ----------- |
+| `GET`  | `/api/health` | Service health check |
+| `GET`  | `/api/workspace/{dataset_id}` | Full analysis + trained pipeline results for `data1` or `data2` |
+| `POST` | `/api/predict/{dataset_id}/{mode}` | Live prediction; body `{ "values": { ... } }` |
+
+`mode` is `model7_5tier` (9 features, 5 tiers) or `model6_3tier` (12 features, 3 tiers).
+
+---
+
 ## Tech Stack
 
-- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4
+- **Frontend**: React 19 (JavaScript/JSX), Vite, Tailwind CSS v4
 - **Icons**: Lucide React
-- **Client-Side ML & Statistics**: Custom TypeScript implementations of MinMaxScaler, StandardScaler, CART Decision Trees, Bootstrap Random Forest, Multinomial Softmax Logistic Regression, Random Fourier Feature RBF-SVM, Pearson Correlation, ROC/AUC, and Precision-Recall integration.
+- **Backend**: Python, FastAPI + Uvicorn
+- **ML & Statistics**: pandas, NumPy, scikit-learn — MinMax/Standard scaling, Random Forest, Multinomial Logistic Regression, RBF SVM, Decision Tree, Pearson correlation, ROC/AUC, and Precision-Recall curves. All computation runs server-side in Python and is served to the React client over a JSON API.
 
 ---
 
 ## Local Development
 
+The app runs as two processes: a Python ML backend (port 8000) and the Vite frontend (port 3000). The frontend proxies `/api` requests to the backend.
+
 ```bash
-# Install dependencies
+# 1. Install frontend dependencies
 npm install
 
-# Start development server on port 3000
-npm run dev
+# 2. Install Python dependencies
+pip install -r requirements.txt
 
-# Type-check and lint
-npm run lint
+# 3. Start the Python API (terminal 1)
+npm run backend
+#    -> http://localhost:8000  (API docs at /docs)
+
+# 4. Start the frontend dev server (terminal 2)
+npm run dev
+#    -> http://localhost:3000
 
 # Build production bundle
 npm run build
 ```
+
+The Vite proxy forwards `/api/*` to `http://localhost:8000`. To point at a
+different backend, set `VITE_API_BASE` (e.g. `VITE_API_BASE=http://localhost:8000`) when building/running.

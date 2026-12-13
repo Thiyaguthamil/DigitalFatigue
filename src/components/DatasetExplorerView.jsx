@@ -1,14 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Download, Search, ChevronLeft, ChevronRight } from 'lucide-react';
-import { DatasetAnalysisBundle, TIER5_LABELS } from '../types/fatigue';
+import { TIER5_LABELS } from '../constants';
 
-interface DatasetExplorerViewProps {
-  analysis: DatasetAnalysisBundle;
-}
-
-export const DatasetExplorerView: React.FC<DatasetExplorerViewProps> = ({ analysis }) => {
+export const DatasetExplorerView = ({ analysis }) => {
   const [query, setQuery] = useState('');
-  const [tierFilter, setTierFilter] = useState<string>('ALL');
+  const [tierFilter, setTierFilter] = useState('ALL');
   const [page, setPage] = useState(1);
   const pageSize = 25;
 

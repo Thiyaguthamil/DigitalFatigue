@@ -1,33 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { RotateCcw, Sparkles } from 'lucide-react';
-import {
-  DatasetAnalysisBundle,
-  PipelineMode,
-  TIER3_COLORS,
-  TIER5_COLORS,
-  TrainedPipelineBundle,
-} from '../types/fatigue';
+import { fetchPrediction } from '../api';
 
-interface PredictorViewProps {
-  analysis: DatasetAnalysisBundle;
-  pipeline5: TrainedPipelineBundle;
-  pipeline3: TrainedPipelineBundle;
-  mode: PipelineMode;
-  onModeChange: (mode: PipelineMode) => void;
-}
-
-export const PredictorView: React.FC<PredictorViewProps> = ({
-  analysis,
-  pipeline5,
-  pipeline3,
-  mode,
-  onModeChange,
-}) => {
+export const PredictorView = ({ analysis, mode, onModeChange }) => {
   const activeSpecs = mode === 'model7_5tier' ? analysis.features9 : analysis.features12;
-  const activePipeline = mode === 'model7_5tier' ? pipeline5 : pipeline3;
 
-  const buildDefaults = (preset: 'mean' | 'low' | 'moderate' | 'high') => {
-    const out: Record<string, number> = {};
+  const buildDefaults = (preset) => {
+    const out = {};
     for (const spec of analysis.features12) {
       const bound = analysis.bounds12[spec.key];
       const mid = (bound.min + bound.max) * 0.5;
@@ -50,21 +29,50 @@ export const PredictorView: React.FC<PredictorViewProps> = ({
     return out;
   };
 
-  const [values, setValues] = useState<Record<string, number>>(() => buildDefaults('mean'));
+  const [values, setValues] = useState(() => buildDefaults('mean'));
+  const [prediction, setPrediction] = useState(null);
+  const [predLoading, setPredLoading] = useState(true);
+  const [predError, setPredError] = useState(null);
 
   // Reset defaults cleanly if dataset switches
   useEffect(() => {
     setValues(buildDefaults('mean'));
+    setPrediction(null);
   }, [analysis.datasetId]);
 
-  const prediction = useMemo(() => activePipeline.predictSingle(values), [activePipeline, values]);
+  // Debounced server-side inference
+  useEffect(() => {
+    let cancelled = false;
+    setPredLoading(true);
+    setPredError(null);
 
-  const tierColor =
-    (mode === 'model7_5tier'
-      ? TIER5_COLORS[prediction.predictedTier as keyof typeof TIER5_COLORS]
-      : TIER3_COLORS[prediction.predictedTier as keyof typeof TIER3_COLORS]) ?? '#2563EB';
+    const handle = setTimeout(async () => {
+      try {
+        const result = await fetchPrediction(analysis.datasetId, mode, values);
+        if (!cancelled) {
+          setPrediction(result);
+          setPredError(null);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setPredError(err instanceof Error ? err.message : 'Prediction failed.');
+        }
+      } finally {
+        if (!cancelled) setPredLoading(false);
+      }
+    }, 120);
 
-  const handleChange = (key: string, nextVal: number) => {
+    return () => {
+      cancelled = true;
+      clearTimeout(handle);
+    };
+  }, [analysis.datasetId, mode, values]);
+
+  const tierColor = prediction
+    ? prediction.probabilities.find((p) => p.tier === prediction.predictedTier)?.color ?? '#2563EB'
+    : '#2563EB';
+
+  const handleChange = (key, nextVal) => {
     setValues((prev) => ({ ...prev, [key]: nextVal }));
   };
 
@@ -204,114 +212,123 @@ export const PredictorView: React.FC<PredictorViewProps> = ({
 
         {/* Right: Live Random Forest Inference & Attribution */}
         <section className="space-y-6 rounded-lg border border-slate-200 bg-white p-5 lg:col-span-5 dark:border-slate-800 dark:bg-slate-900">
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Predicted Digital Fatigue Level
-              </span>
-              <span className="inline-flex items-center gap-1 font-mono text-xs text-blue-600 dark:text-blue-400">
-                <Sparkles className="h-3.5 w-3.5" />
-                Random Forest Inference
-              </span>
-            </div>
-
-            <div className="mt-2 flex items-baseline gap-3">
-              <div
-                className="font-display text-3xl font-bold tracking-tight"
-                style={{ color: tierColor }}
-              >
-                {prediction.predictedTier}
-              </div>
-              <div className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                {prediction.description}
-              </div>
-            </div>
-
-            {/* Continuum Gauge */}
-            <div className="mt-4 space-y-1.5">
-              <div className="flex justify-between text-xs">
-                <span className="text-slate-500 dark:text-slate-400">Computed Fatigue Index</span>
-                <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-                  {prediction.fatigueIndex.toFixed(2)} ({prediction.normalizedRiskPct.toFixed(0)}th
-                  pct span)
-                </span>
-              </div>
-              <div className="h-2.5 w-full overflow-hidden rounded-xs bg-slate-100 dark:bg-slate-800">
-                <div
-                  className="h-full transition-all duration-300"
-                  style={{
-                    width: `${Math.max(4, prediction.normalizedRiskPct)}%`,
-                    backgroundColor: tierColor,
-                  }}
-                />
-              </div>
-            </div>
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              Predicted Digital Fatigue Level
+            </span>
+            <span className="inline-flex items-center gap-1 font-mono text-xs text-blue-600 dark:text-blue-400">
+              <Sparkles className="h-3.5 w-3.5" />
+              Random Forest Inference
+            </span>
           </div>
 
-          {/* Probability Distribution */}
-          <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
-            <h4 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              Class Probability Distribution
-            </h4>
-            <div className="space-y-2.5">
-              {prediction.probabilities.map((p) => (
-                <div key={p.tier} className="space-y-1">
+          {!prediction ? (
+            <div className="flex min-h-[220px] items-center justify-center px-4 text-center text-xs text-slate-500 dark:text-slate-400">
+              {predError
+                ? `Prediction unavailable: ${predError}`
+                : predLoading
+                  ? 'Computing fatigue prediction…'
+                  : 'Adjust inputs to generate a prediction.'}
+            </div>
+          ) : (
+            <>
+              <div>
+                <div className="mt-2 flex items-baseline gap-3">
+                  <div
+                    className="font-display text-3xl font-bold tracking-tight"
+                    style={{ color: tierColor }}
+                  >
+                    {prediction.predictedTier}
+                  </div>
+                  <div className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                    {prediction.description}
+                  </div>
+                </div>
+
+                {/* Continuum Gauge */}
+                <div className="mt-4 space-y-1.5">
                   <div className="flex justify-between text-xs">
-                    <span className="font-medium text-slate-800 dark:text-slate-200">{p.tier}</span>
-                    <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300">
-                      {(p.probability * 100).toFixed(1)}%
+                    <span className="text-slate-500 dark:text-slate-400">Computed Fatigue Index</span>
+                    <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                      {prediction.fatigueIndex.toFixed(2)} ({prediction.normalizedRiskPct.toFixed(0)}th
+                      pct span)
                     </span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-xs bg-slate-100 dark:bg-slate-800">
+                  <div className="h-2.5 w-full overflow-hidden rounded-xs bg-slate-100 dark:bg-slate-800">
                     <div
                       className="h-full transition-all duration-300"
                       style={{
-                        width: `${Math.max(1.5, p.probability * 100)}%`,
-                        backgroundColor: p.color,
+                        width: `${Math.max(4, prediction.normalizedRiskPct)}%`,
+                        backgroundColor: tierColor,
                       }}
                     />
                   </div>
                 </div>
-              ))}
-            </div>
-          </div>
+              </div>
 
-          {/* Driver Attribution */}
-          <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
-            <h4 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              Normalized Factor Attribution
-            </h4>
-            <div className="divide-y divide-slate-100 dark:divide-slate-800/70">
-              {prediction.contributions.slice(0, 6).map((c) => {
-                const isStrain = c.scaledContribution >= 0;
-                return (
-                  <div
-                    key={c.key}
-                    className="flex items-center justify-between py-2 text-xs"
-                  >
-                    <div>
-                      <span className="font-medium text-slate-800 dark:text-slate-200">
-                        {c.label}
-                      </span>
-                      <span className="ml-2 font-mono text-[11px] tabular-nums text-slate-400">
-                        {c.rawValue} {c.unit}
-                      </span>
+              {/* Probability Distribution */}
+              <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
+                <h4 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  Class Probability Distribution
+                </h4>
+                <div className="space-y-2.5">
+                  {prediction.probabilities.map((p) => (
+                    <div key={p.tier} className="space-y-1">
+                      <div className="flex justify-between text-xs">
+                        <span className="font-medium text-slate-800 dark:text-slate-200">{p.tier}</span>
+                        <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                          {(p.probability * 100).toFixed(1)}%
+                        </span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-xs bg-slate-100 dark:bg-slate-800">
+                        <div
+                          className="h-full transition-all duration-300"
+                          style={{
+                            width: `${Math.max(1.5, p.probability * 100)}%`,
+                            backgroundColor: p.color,
+                          }}
+                        />
+                      </div>
                     </div>
-                    <span
-                      className={`font-mono font-semibold tabular-nums ${
-                        isStrain
-                          ? 'text-red-600 dark:text-red-400'
-                          : 'text-green-600 dark:text-green-400'
-                      }`}
-                    >
-                      {isStrain ? '+' : ''}
-                      {c.scaledContribution.toFixed(2)} {isStrain ? 'strain' : 'buffer'}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Driver Attribution */}
+              <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
+                <h4 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  Normalized Factor Attribution
+                </h4>
+                <div className="divide-y divide-slate-100 dark:divide-slate-800/70">
+                  {prediction.contributions.slice(0, 6).map((c) => {
+                    const isStrain = c.scaledContribution >= 0;
+                    return (
+                      <div key={c.key} className="flex items-center justify-between py-2 text-xs">
+                        <div>
+                          <span className="font-medium text-slate-800 dark:text-slate-200">
+                            {c.label}
+                          </span>
+                          <span className="ml-2 font-mono text-[11px] tabular-nums text-slate-400">
+                            {c.rawValue} {c.unit}
+                          </span>
+                        </div>
+                        <span
+                          className={`font-mono font-semibold tabular-nums ${
+                            isStrain
+                              ? 'text-red-600 dark:text-red-400'
+                              : 'text-green-600 dark:text-green-400'
+                          }`}
+                        >
+                          {isStrain ? '+' : ''}
+                          {c.scaledContribution.toFixed(2)} {isStrain ? 'strain' : 'buffer'}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
+          )}
         </section>
       </div>
     </div>

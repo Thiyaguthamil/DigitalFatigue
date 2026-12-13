@@ -1,18 +1,6 @@
-import React, { useState } from 'react';
-import {
-  BoxPlotStats,
-  ConfusionMatrixResult,
-  CorrelationMatrixData,
-  PrCurveSeries,
-  RocCurveSeries,
-  TierCount,
-} from '../types/fatigue';
+import { useState } from 'react';
 
-export const TierDistributionChart: React.FC<{
-  tiers: TierCount[];
-  title: string;
-  subtitle?: string;
-}> = ({ tiers, title, subtitle }) => {
+export const TierDistributionChart = ({ tiers, title, subtitle }) => {
   const maxCount = Math.max(1, ...tiers.map((t) => t.count));
 
   return (
@@ -67,11 +55,7 @@ export const TierDistributionChart: React.FC<{
   );
 };
 
-export const BoxPlotChart: React.FC<{
-  stats: BoxPlotStats;
-  unitLabel?: string;
-  formulaCaption?: string;
-}> = ({
+export const BoxPlotChart = ({
   stats,
   unitLabel = 'minutes/day',
   formulaCaption = '(Daily Usage + Screen Before Bed + Social Media) × 60',
@@ -84,7 +68,7 @@ export const BoxPlotChart: React.FC<{
 
   const minBound = Math.max(0, Math.floor(stats.min * 0.9));
   const maxBound = Math.max(minBound + 1, Math.ceil(stats.max * 1.05));
-  const toX = (val: number) => padLeft + ((val - minBound) / (maxBound - minBound)) * plotW;
+  const toX = (val) => padLeft + ((val - minBound) / (maxBound - minBound)) * plotW;
 
   const ticks = 6;
   const tickValues = Array.from({ length: ticks + 1 }, (_, i) =>
@@ -247,14 +231,12 @@ export const BoxPlotChart: React.FC<{
   );
 };
 
-export const CorrelationHeatmap: React.FC<{
-  data: CorrelationMatrixData;
-}> = ({ data }) => {
-  const [hovered, setHovered] = useState<{ row: number; col: number } | null>(null);
+export const CorrelationHeatmap = ({ data }) => {
+  const [hovered, setHovered] = useState(null);
   const { featureLabels, matrix } = data;
   const n = featureLabels.length;
 
-  const getCellStyle = (r: number): React.CSSProperties => {
+  const getCellStyle = (r) => {
     const abs = Math.min(1, Math.abs(r));
     if (r >= 0) {
       const alpha = 0.08 + abs * 0.72;
@@ -264,7 +246,7 @@ export const CorrelationHeatmap: React.FC<{
     return { backgroundColor: `rgba(220, 38, 38, ${alpha.toFixed(2)})` };
   };
 
-  const describeStrength = (r: number) => {
+  const describeStrength = (r) => {
     const abs = Math.abs(r);
     const dir = r >= 0 ? 'Positive' : 'Negative';
     if (abs >= 0.99) return 'Identity';
@@ -309,7 +291,7 @@ export const CorrelationHeatmap: React.FC<{
               <th className="p-1.5 text-left text-[11px] font-medium text-slate-500 dark:text-slate-400">
                 Feature
               </th>
-              {featureLabels.map((lbl, cIdx) => (
+              {featureLabels.map((lbl) => (
                 <th
                   key={lbl}
                   className="min-w-[52px] p-1.5 text-[10px] font-medium text-slate-600 dark:text-slate-300"
@@ -369,14 +351,8 @@ export const CorrelationHeatmap: React.FC<{
   );
 };
 
-export const MultiClassCurveChart: React.FC<{
-  kind: 'roc' | 'pr';
-  title: string;
-  subtitle: string;
-  rocSeries?: RocCurveSeries[];
-  prSeries?: PrCurveSeries[];
-}> = ({ kind, title, subtitle, rocSeries = [], prSeries = [] }) => {
-  const [activeLabel, setActiveLabel] = useState<string | null>(null);
+export const MultiClassCurveChart = ({ kind, title, subtitle, rocSeries = [], prSeries = [] }) => {
+  const [activeLabel, setActiveLabel] = useState(null);
   const w = 440;
   const h = 300;
   const padL = 42;
@@ -386,8 +362,8 @@ export const MultiClassCurveChart: React.FC<{
   const plotW = w - padL - padR;
   const plotH = h - padT - padB;
 
-  const toX = (x: number) => padL + x * plotW;
-  const toY = (y: number) => padT + (1 - y) * plotH;
+  const toX = (x) => padL + x * plotW;
+  const toY = (y) => padT + (1 - y) * plotH;
 
   const ticks = [0, 0.25, 0.5, 0.75, 1];
 
@@ -578,10 +554,7 @@ export const MultiClassCurveChart: React.FC<{
   );
 };
 
-export const ConfusionMatrixView: React.FC<{
-  cm: ConfusionMatrixResult;
-  modelName: string;
-}> = ({ cm, modelName }) => {
+export const ConfusionMatrixView = ({ cm, modelName }) => {
   const maxCell = Math.max(1, ...cm.matrix.flat());
 
   return (
@@ -641,9 +614,7 @@ export const ConfusionMatrixView: React.FC<{
                         key={`${rIdx}-${cIdx}`}
                         style={{ backgroundColor: bg }}
                         className={`border border-slate-200 px-3 py-2.5 font-mono tabular-nums dark:border-slate-800 ${
-                          darkText
-                            ? 'text-white'
-                            : 'text-slate-900 dark:text-slate-100'
+                          darkText ? 'text-white' : 'text-slate-900 dark:text-slate-100'
                         }`}
                       >
                         <div className="text-sm font-semibold">{count}</div>

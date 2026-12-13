@@ -1,21 +1,7 @@
-import React from 'react';
 import { ArrowRight, SlidersHorizontal, BarChart3 } from 'lucide-react';
-import { DatasetAnalysisBundle, TrainedPipelineBundle } from '../types/fatigue';
 import { TierDistributionChart } from './Charts';
 
-interface OverviewViewProps {
-  analysis: DatasetAnalysisBundle;
-  pipeline5: TrainedPipelineBundle;
-  pipeline3: TrainedPipelineBundle;
-  onNavigate: (tab: 'overview' | 'eda' | 'evaluation' | 'predictor' | 'dataset') => void;
-}
-
-export const OverviewView: React.FC<OverviewViewProps> = ({
-  analysis,
-  pipeline5,
-  pipeline3,
-  onNavigate,
-}) => {
+export const OverviewView = ({ analysis, pipeline5, pipeline3, onNavigate }) => {
   const best3Model = [...pipeline3.benchmarks].sort((a, b) => b.accuracy - a.accuracy)[0];
 
   return (

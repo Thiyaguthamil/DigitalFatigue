@@ -1,23 +1,10 @@
-import React, { useMemo, useState } from 'react';
-import { PipelineMode, TrainedPipelineBundle } from '../types/fatigue';
+import { useMemo, useState } from 'react';
 import { ConfusionMatrixView, MultiClassCurveChart } from './Charts';
 
-interface EvaluationViewProps {
-  pipeline5: TrainedPipelineBundle;
-  pipeline3: TrainedPipelineBundle;
-  mode: PipelineMode;
-  onModeChange: (mode: PipelineMode) => void;
-}
-
-export const EvaluationView: React.FC<EvaluationViewProps> = ({
-  pipeline5,
-  pipeline3,
-  mode,
-  onModeChange,
-}) => {
+export const EvaluationView = ({ pipeline5, pipeline3, mode, onModeChange }) => {
   const activePipeline = mode === 'model7_5tier' ? pipeline5 : pipeline3;
-  const [selectedAlgo, setSelectedAlgo] = useState<string>('random_forest');
-  const [errorFilter, setErrorFilter] = useState<'all' | 'mismatch' | 'match'>('all');
+  const [selectedAlgo, setSelectedAlgo] = useState('random_forest');
+  const [errorFilter, setErrorFilter] = useState('all');
 
   const selectedBenchmark = useMemo(() => {
     return (
@@ -239,7 +226,7 @@ export const EvaluationView: React.FC<EvaluationViewProps> = ({
               <button
                 key={opt.key}
                 type="button"
-                onClick={() => setErrorFilter(opt.key as 'all' | 'mismatch' | 'match')}
+                onClick={() => setErrorFilter(opt.key)}
                 className={`rounded px-2.5 py-1 text-xs font-medium whitespace-nowrap shrink-0 transition ${
                   errorFilter === opt.key
                     ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white'
